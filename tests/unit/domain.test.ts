@@ -111,3 +111,19 @@ describe("delivery slots (Nepal time UTC+5:45)", () => {
     expect(upcomingDeliveryDates(2, now)).toEqual(["2026-12-13", "2026-12-14"]);
   });
 });
+
+import { detectMedia } from "@/lib/media";
+describe("upload type detection", () => {
+  const pad = (arr: number[]) => new Uint8Array([...arr, ...new Array(16).fill(0)]);
+  it("detects images and videos by magic bytes", () => {
+    expect(detectMedia(pad([0xff, 0xd8, 0xff, 0xe0]))?.ext).toBe("jpg");
+    expect(detectMedia(pad([0x89, 0x50, 0x4e, 0x47]))?.ext).toBe("png");
+    expect(detectMedia(pad([0, 0, 0, 0x18, ...Buffer.from("ftypmp42")]))).toEqual({ kind: "VIDEO", ext: "mp4" });
+    expect(detectMedia(pad([0x1a, 0x45, 0xdf, 0xa3]))?.kind).toBe("VIDEO");
+  });
+  it("rejects other files", () => {
+    expect(detectMedia(pad([0x4d, 0x5a, 0x90, 0]))).toBeNull(); // exe
+    expect(detectMedia(new TextEncoder().encode("<svg onload=alert(1)></svg>"))).toBeNull();
+    expect(detectMedia(new Uint8Array([0xff, 0xd8]))).toBeNull();
+  });
+});
