@@ -45,6 +45,8 @@ export const sellerProfiles = sqliteTable("seller_profiles", {
   walletProvider: text("wallet_provider", { enum: ["ESEWA", "KHALTI"] }),
   walletId: text("wallet_id"),
   agreementAcceptedAt: integer("agreement_accepted_at", { mode: "timestamp" }),
+  /** Set when an admin verifies the payout details; cleared when the seller changes them. Payouts can't be paid while null. */
+  payoutVerifiedAt: integer("payout_verified_at", { mode: "timestamp" }),
   status: text("status", { enum: ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"] })
     .notNull()
     .default("PENDING"),
@@ -178,6 +180,8 @@ export const payments = sqliteTable("payments", {
   currency: text("currency").notNull(),
   amount: integer("amount").notNull(),
   refundedAmount: integer("refunded_amount").notNull().default(0),
+  /** A second capture for an order that was already paid. Must be refunded; never applied to the order. */
+  isDuplicate: integer("is_duplicate", { mode: "boolean" }).notNull().default(false),
   status: text("status", { enum: ["PENDING", "CAPTURED", "FAILED", "REFUNDED", "PARTIALLY_REFUNDED"] })
     .notNull()
     .default("PENDING"),

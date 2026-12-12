@@ -38,7 +38,7 @@ export default async function AdminPayouts() {
                 <td className="p-3 font-semibold">{formatMoney(p.netNpr, "NPR")}</td>
                 <td className="p-3 text-xs">{seller.walletProvider ? `${seller.walletProvider} ${seller.walletId}` : `${seller.bankName ?? ""} ${seller.bankAccountNumber ?? ""}`}</td>
                 <td className="p-3"><StatusBadge status={p.status} /></td>
-                <td className="p-3">{p.status === "READY" ? <PayPayoutForm payoutId={p.id} /> : <span className="text-xs text-stone-500">{p.paidReference ?? ""}</span>}</td>
+                <td className="p-3">{p.status === "READY" && !seller.payoutVerifiedAt ? <span className="text-xs font-medium text-amber-700">Payout details changed: verify in Sellers first</span> : p.status === "READY" ? <PayPayoutForm payoutId={p.id} /> : <span className="text-xs text-stone-500">{p.paidReference ?? ""}</span>}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={6} className="p-6 text-center text-stone-500">No payouts yet.</td></tr>}

@@ -98,3 +98,15 @@ export async function payPayout(_: FormState, form: FormData): Promise<FormState
   revalidatePath("/admin/payouts");
   return { ok: true, message: "Marked paid" };
 }
+
+export async function refundDuplicate(form: FormData) {
+  const user = await requireUser([...staff]);
+  const orderId = String(form.get("orderId"));
+  const paymentId = String(form.get("paymentId"));
+  try {
+    await refundOrder({ orderId, paymentId, reason: "Duplicate payment", actorId: user.id });
+  } catch (e) {
+    if (!(e instanceof RefundError || e instanceof PaymentError)) throw e;
+  }
+  revalidatePath(`/support/orders/${orderId}`);
+}

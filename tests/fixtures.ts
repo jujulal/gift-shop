@@ -8,7 +8,7 @@ export function makePaidOrder(opts: { otp?: string } = {}) {
   const sellerUser = db.insert(s.users).values({ email: `s${n}@t.test`, name: "Seller", passwordHash: "x", role: "SELLER" }).returning().get();
   const seller = db
     .insert(s.sellerProfiles)
-    .values({ userId: sellerUser.id, shopName: `Shop ${n}`, slug: `shop-${n}`, city: "Kathmandu", address: "Addr", phone: "+9779800000000", status: "APPROVED" })
+    .values({ userId: sellerUser.id, shopName: `Shop ${n}`, slug: `shop-${n}`, city: "Kathmandu", address: "Addr", phone: "+9779800000000", status: "APPROVED", payoutVerifiedAt: new Date() })
     .returning()
     .get();
   db.insert(s.deliveryAreas).values({ sellerId: seller.id, city: "Kathmandu", feeNpr: 15000 }).run();

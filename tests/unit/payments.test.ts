@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { createOrder, markPaymentCaptured, CheckoutError } from "@/server/orders";
 import { releaseDuePayouts, markPayoutPaid, setPayoutHold } from "@/server/payouts";
-import { refundOrder, RefundError } from "@/server/refunds";
+import { allocateReduction, refundOrder, RefundError } from "@/server/refunds";
 import { updateItemStatus } from "@/server/fulfillment";
 import { verifyStripeSignature } from "@/server/payments/stripe";
 import { claimWebhookEvent } from "@/server/webhooks";
@@ -88,12 +88,16 @@ describe("escrow release and payout", () => {
     expect(() => markPayoutPaid(payout().id, "again", "admin")).toThrow();
   });
 
-  it("hold blocks release until support releases", () => {
-    const { order, payment } = newOrder();
+  it("hold blocks release until support releases (delivered order)", () => {
+    const { f, order, payment } = newOrder();
     markPaymentCaptured(payment.id, "r", payment.amount);
+    const item = db.select().from(s.orderItems).where(eq(s.orderItems.orderId, order.id)).get()!;
+    const base = { itemId: item.id, sellerId: f.seller.id, actorId: f.sellerUser.id };
+    updateItemStatus({ ...base, to: "ACCEPTED" });
+    updateItemStatus({ ...base, to: "OUT_FOR_DELIVERY" });
+    updateItemStatus({ ...base, to: "DELIVERED", photoUrl: "/p.jpg", now: new Date(0) });
     setPayoutHold(order.id, true, "support");
     const p = () => db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()!;
-    db.update(s.payouts).set({ releaseAfter: new Date(0) }).where(eq(s.payouts.orderId, order.id)).run();
     releaseDuePayouts();
     expect(p().status).toBe("ON_HOLD");
     setPayoutHold(order.id, false, "support");
@@ -108,7 +112,9 @@ describe("refunds", () => {
     markPaymentCaptured(payment.id, "r", payment.amount);
     await refundOrder({ orderId: order.id, amount: 100, reason: "late", actorId: "support" });
     expect(db.select().from(s.orders).where(eq(s.orders.id, order.id)).get()!.status).toBe("PARTIALLY_REFUNDED");
-    expect(db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()!.status).toBe("ON_HOLD");
+    const after = db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()!;
+    // 100 cents USD at 137 NPR/USD = Rs 137 off the seller's gross, commission recomputed
+    expect(after).toMatchObject({ status: "HELD", grossNpr: 215000 - 13700, commissionNpr: 20130, netNpr: 181170 });
     await expect(refundOrder({ orderId: order.id, amount: payment.amount, reason: "x", actorId: "s" })).rejects.toThrow(RefundError);
     await refundOrder({ orderId: order.id, reason: "damaged", actorId: "support" });
     const pay = db.select().from(s.payments).where(eq(s.payments.id, payment.id)).get()!;
@@ -138,5 +144,60 @@ describe("webhooks", () => {
     expect(claimWebhookEvent("STRIPE", "evt_dup", "x")).toBe(true);
     expect(claimWebhookEvent("STRIPE", "evt_dup", "x")).toBe(false);
     expect(claimWebhookEvent("PAYPAL", "evt_dup", "x")).toBe(true);
+  });
+});
+
+describe("money-safety regressions", () => {
+  it("#6 releasing a hold does not make an undelivered payout releasable", () => {
+    const { order, payment } = newOrder();
+    markPaymentCaptured(payment.id, "r", payment.amount);
+    setPayoutHold(order.id, true, "support");
+    setPayoutHold(order.id, false, "support");
+    releaseDuePayouts(new Date("2030-01-01"));
+    expect(db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()).toMatchObject({ status: "HELD", releaseAfter: null });
+  });
+
+  it("#9 two concurrent refunds of the full amount: only one goes through", async () => {
+    const { order, payment } = newOrder();
+    markPaymentCaptured(payment.id, "r", payment.amount);
+    const results = await Promise.allSettled([
+      refundOrder({ orderId: order.id, reason: "a", actorId: "s" }),
+      refundOrder({ orderId: order.id, reason: "b", actorId: "s" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(db.select().from(s.payments).where(eq(s.payments.id, payment.id)).get()!.refundedAmount).toBe(payment.amount);
+  });
+
+  it("#8 duplicate payment is refunded on its own without touching the order", async () => {
+    const { order, payment } = newOrder();
+    const second = db.insert(s.payments).values({ orderId: order.id, provider: "MOCK", currency: payment.currency, amount: payment.amount }).returning().get();
+    markPaymentCaptured(payment.id, "a", payment.amount);
+    expect(markPaymentCaptured(second.id, "b", second.amount).duplicate).toBe(true);
+    expect(db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).all()).toHaveLength(1);
+    const r = await refundOrder({ orderId: order.id, paymentId: second.id, reason: "dup", actorId: "s" });
+    expect(r.duplicate).toBe(true);
+    expect(db.select().from(s.orders).where(eq(s.orders.id, order.id)).get()!.status).toBe("PAID");
+    expect(db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()!.status).toBe("HELD");
+    // a default refund picks the real payment, not the duplicate
+    await refundOrder({ orderId: order.id, amount: 1, reason: "x", actorId: "s" });
+    expect(db.select().from(s.payments).where(eq(s.payments.id, payment.id)).get()!.refundedAmount).toBe(1);
+  });
+
+  it("#10 payouts can't be paid while the seller's payout details are unverified", () => {
+    const { f, order, payment } = newOrder();
+    markPaymentCaptured(payment.id, "r", payment.amount);
+    db.update(s.payouts).set({ status: "READY" }).where(eq(s.payouts.orderId, order.id)).run();
+    const id = db.select().from(s.payouts).where(eq(s.payouts.orderId, order.id)).get()!.id;
+    db.update(s.sellerProfiles).set({ payoutVerifiedAt: null }).where(eq(s.sellerProfiles.id, f.seller.id)).run();
+    expect(() => markPayoutPaid(id, "REF", "admin")).toThrow(/verified/);
+    db.update(s.sellerProfiles).set({ payoutVerifiedAt: new Date() }).where(eq(s.sellerProfiles.id, f.seller.id)).run();
+    markPayoutPaid(id, "REF", "admin");
+  });
+
+  it("allocates a reduction proportionally and never above gross", () => {
+    const m = allocateReduction([{ id: "a", grossNpr: 1000 }, { id: "b", grossNpr: 3000 }], 400);
+    expect([m.get("a"), m.get("b")]).toEqual([100, 300]);
+    const all = allocateReduction([{ id: "a", grossNpr: 100 }], 500);
+    expect(all.get("a")).toBe(100);
   });
 });

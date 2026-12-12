@@ -178,6 +178,17 @@ export function markPaymentCaptured(paymentId: string, providerRef: string | nul
       orderEvent(payment.orderId, "PAYMENT_MISMATCH", `Captured amount ${amount} does not match ${payment.amount}; flagged for support`, null, tx);
       return { alreadyProcessed: false, orderId: payment.orderId, mismatch: true };
     }
+    const order = tx.select({ status: s.orders.status }).from(s.orders).where(eq(s.orders.id, payment.orderId)).get()!;
+    if (order.status !== "PENDING_PAYMENT") {
+      // The order was already paid by another payment (two tabs, retry, PayPal + card). Keep the money
+      // recorded but never apply it to the order again; support must refund it.
+      tx.update(s.payments)
+        .set({ status: "CAPTURED", isDuplicate: true, providerRef: providerRef ?? payment.providerRef })
+        .where(eq(s.payments.id, paymentId))
+        .run();
+      orderEvent(payment.orderId, "DUPLICATE_PAYMENT", `A second payment of ${(payment.amount / 100).toFixed(2)} ${payment.currency} was received for an already paid order. Flagged for refund.`, null, tx);
+      return { alreadyProcessed: false, orderId: payment.orderId, duplicate: true };
+    }
     tx.update(s.payments).set({ status: "CAPTURED", providerRef: providerRef ?? payment.providerRef }).where(eq(s.payments.id, paymentId)).run();
     tx.update(s.orders).set({ status: "PAID" }).where(eq(s.orders.id, payment.orderId)).run();
     const items = tx.select().from(s.orderItems).where(eq(s.orderItems.orderId, payment.orderId)).all();

@@ -278,7 +278,6 @@ test("support sees the complaint with SLA and the payout on hold", async ({ page
 });
 
 test("escrow: support 'Release' must not make an undelivered payout ready", async ({ page }) => {
-  test.fail(true, "Known bug #6: remove this line once fixed");
   await login(page, USERS.support);
   await page.goto(order2Url.replace("/orders/", "/support/orders/"));
   const payouts = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Seller payouts (escrow)" }) });
@@ -303,7 +302,6 @@ test("support issues a full refund on the undelivered order", async ({ page }) =
 });
 
 test("partial refund reduces what the seller will be paid", async ({ page }) => {
-  test.fail(true, "Known bug #7: remove this line once fixed");
   await login(page, USERS.support);
   await page.goto(orderUrl.replace("/orders/", "/support/orders/"));
   page.once("dialog", (d) => d.accept());

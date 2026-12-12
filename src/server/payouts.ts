@@ -26,6 +26,8 @@ export function markPayoutPaid(payoutId: string, reference: string, actorId: str
     const p = tx.select().from(s.payouts).where(eq(s.payouts.id, payoutId)).get();
     if (!p) throw new PayoutError("Payout not found");
     if (p.status !== "READY") throw new PayoutError(`Only READY payouts can be paid (this one is ${p.status})`);
+    const seller = tx.select({ verified: s.sellerProfiles.payoutVerifiedAt }).from(s.sellerProfiles).where(eq(s.sellerProfiles.id, p.sellerId)).get();
+    if (!seller?.verified) throw new PayoutError("The seller's payout details changed and must be verified by an admin first");
     tx.update(s.payouts).set({ status: "PAID", paidAt: new Date(), paidReference: reference }).where(eq(s.payouts.id, payoutId)).run();
     audit(actorId, "PAYOUT_PAID", "payout", payoutId, { reference }, tx);
     orderEvent(p.orderId, "PAYOUT_PAID", "Seller has been paid", actorId, tx);
@@ -41,9 +43,16 @@ export function setPayoutHold(orderId: string, hold: boolean, actorId: string, s
       tx.update(s.payouts).set({ status: "ON_HOLD" }).where(and(...where, inArray(s.payouts.status, ["HELD", "READY"]))).run();
       orderEvent(orderId, "PAYOUT_ON_HOLD", "Support put the seller payout on hold", actorId, tx);
     } else {
-      // Release: back to HELD with the release time now, so the next release run makes it READY.
-      tx.update(s.payouts).set({ status: "HELD", releaseAfter: new Date() }).where(and(...where, eq(s.payouts.status, "ON_HOLD"))).run();
-      orderEvent(orderId, "PAYOUT_RELEASED", "Support released the seller payout", actorId, tx);
+      // Release from hold. The money only becomes releasable if this seller's items were delivered;
+      // otherwise it goes back to plain escrow and the delivery step schedules the release.
+      const held = tx.select().from(s.payouts).where(and(...where, eq(s.payouts.status, "ON_HOLD"))).all();
+      const items = tx.select().from(s.orderItems).where(eq(s.orderItems.orderId, orderId)).all();
+      for (const p of held) {
+        const live = items.filter((i) => i.sellerId === p.sellerId && i.status !== "CANCELLED" && i.status !== "REFUNDED");
+        const delivered = live.length > 0 && live.every((i) => i.status === "DELIVERED");
+        tx.update(s.payouts).set({ status: "HELD", releaseAfter: delivered ? new Date() : null }).where(eq(s.payouts.id, p.id)).run();
+      }
+      orderEvent(orderId, "PAYOUT_RELEASED", "Support removed the hold on the seller payout", actorId, tx);
     }
     audit(actorId, hold ? "PAYOUT_HOLD" : "PAYOUT_RELEASE", "order", orderId, { sellerId }, tx);
   });

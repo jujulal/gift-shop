@@ -1,11 +1,13 @@
 import { desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { setSellerStatus } from "@/app/actions/admin";
+import { setSellerStatus, verifyPayoutDetails } from "@/app/actions/admin";
 import { AdminNav } from "@/components/AdminNav";
 import { PageTitle, StatusBadge } from "@/components/ui";
 
 export const metadata = { title: "Sellers" };
+
+const needsReview = (x: { status: string; payoutVerifiedAt: Date | null }) => Number(x.status === "PENDING" || (x.status === "APPROVED" && !x.payoutVerifiedAt));
 
 export default async function AdminSellers() {
   await requireUser(["ADMIN"], "/admin/sellers");
@@ -15,7 +17,7 @@ export default async function AdminSellers() {
     .innerJoin(s.users, eq(s.users.id, s.sellerProfiles.userId))
     .orderBy(desc(s.sellerProfiles.createdAt))
     .all()
-    .sort((a, b) => Number(b.seller.status === "PENDING") - Number(a.seller.status === "PENDING"));
+    .sort((a, b) => needsReview(b.seller) - needsReview(a.seller));
   return (
     <div>
       <PageTitle title="Sellers" subtitle="Check PAN/VAT and payout details before approving." />
@@ -32,9 +34,18 @@ export default async function AdminSellers() {
                 Payout:{" "}
                 {seller.walletProvider ? `${seller.walletProvider} ${seller.walletId}` : seller.bankName ? `${seller.bankName}, ${seller.bankAccountName}, ${seller.bankAccountNumber}` : "missing"}
               </p>
+              {seller.status === "APPROVED" && !seller.payoutVerifiedAt && (
+                <p className="font-medium text-amber-700">Payout details changed: payouts paused until verified</p>
+              )}
               <p>Agreement: {seller.agreementAcceptedAt ? `accepted ${seller.agreementAcceptedAt.toISOString().slice(0, 10)}` : "not accepted"}</p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {seller.status === "APPROVED" && !seller.payoutVerifiedAt && (
+                <form action={verifyPayoutDetails}>
+                  <input type="hidden" name="sellerId" value={seller.id} />
+                  <button className="btn-primary">Verify new payout details</button>
+                </form>
+              )}
               {(seller.status === "PENDING" ? ["APPROVED", "REJECTED"] : seller.status === "APPROVED" ? ["SUSPENDED"] : ["APPROVED"]).map((st) => (
                 <form key={st} action={setSellerStatus}>
                   <input type="hidden" name="sellerId" value={seller.id} />

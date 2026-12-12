@@ -30,11 +30,11 @@ export default async function SupportHome({ searchParams }: PageProps<"/support"
           ["In progress", String(st.inProgress ?? 0), "/support?status=IN_PROGRESS"],
           ["Late deliveries", String(st.late ?? 0), "/support?delivery=late"],
           ["Open complaints", `${st.openComplaints}${st.overdueComplaints ? ` (${st.overdueComplaints} overdue)` : ""}`, "/support/complaints"],
-          ["Held in escrow", formatMoney(st.held, "NPR"), "/support?status=DELIVERED"],
+          ["Duplicate charges", String(st.duplicates), "/support?payment=DUPLICATE"],
         ].map(([k, v, href]) => (
           <Link key={k} href={href} className="card p-4 hover:shadow-md">
             <p className="text-xs text-stone-500">{k}</p>
-            <p className={`mt-1 text-lg font-bold ${k === "Late deliveries" && st.late ? "text-red-600" : ""}`}>{v}</p>
+            <p className={`mt-1 text-lg font-bold ${(k === "Late deliveries" && st.late) || (k === "Duplicate charges" && st.duplicates) ? "text-red-600" : ""}`}>{v}</p>
           </Link>
         ))}
       </div>
@@ -47,6 +47,7 @@ export default async function SupportHome({ searchParams }: PageProps<"/support"
         <select name="payment" defaultValue={filters.payment ?? ""} className="input md:!w-auto" aria-label="Payment status">
           <option value="">Any payment status</option>
           {PAYMENT_STATUSES.map((x) => <option key={x} value={x}>{x.replace(/_/g, " ").toLowerCase()}</option>)}
+          <option value="DUPLICATE">duplicate charge</option>
         </select>
         <button className="btn-secondary">Filter</button>
       </form>

@@ -40,7 +40,7 @@ export default async function SellerOrders() {
               <div>
                 <p className="text-xs uppercase text-stone-500">Address</p>
                 <p>{order.recipientAddress}, {order.recipientCity}</p>
-                {order.recipientLandmark && <p className="text-stone-600">Near {order.recipientLandmark}</p>}
+                {order.recipientLandmark && <p className="text-stone-600">Landmark: {order.recipientLandmark}</p>}
                 {order.recipientLat != null && order.recipientLng != null && (
                   <a className="text-brand-700" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${order.recipientLat},${order.recipientLng}`}>Open map pin</a>
                 )}

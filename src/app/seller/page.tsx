@@ -20,6 +20,9 @@ export default async function SellerHome() {
       {profile.status === "PENDING" && (
         <p className="mb-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Thanks for applying. Our team is checking your PAN/VAT and payout details; you can list products once approved (usually within 1 business day).</p>
       )}
+      {profile.status === "APPROVED" && !profile.payoutVerifiedAt && (
+        <p className="mb-6 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">You changed your payout details. For your safety, payouts are paused until our team verifies them (usually within 1 business day).</p>
+      )}
       {(profile.status === "REJECTED" || profile.status === "SUSPENDED") && (
         <p className="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-800">Your shop is {profile.status.toLowerCase()}. Please contact support.</p>
       )}

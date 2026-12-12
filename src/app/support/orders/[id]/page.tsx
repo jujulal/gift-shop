@@ -5,7 +5,7 @@ import { db, schema as s } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { orderDetail } from "@/server/orders";
 import { orderNotes } from "@/server/support";
-import { addNote, cancelItem, holdPayouts } from "@/app/actions/support";
+import { addNote, cancelItem, holdPayouts, refundDuplicate } from "@/app/actions/support";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { RefundForm } from "@/components/SupportForms";
 import { SupportNav } from "@/components/SupportNav";
@@ -24,7 +24,8 @@ export default async function SupportOrder({ params }: PageProps<"/support/order
   const buyer = db.select().from(s.users).where(eq(s.users.id, order.buyerId)).get()!;
   const notes = orderNotes(order.id);
   const complaints = db.select().from(s.complaints).where(eq(s.complaints.orderId, order.id)).all();
-  const captured = payments.find((p) => p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED");
+  const captured = payments.find((p) => !p.isDuplicate && (p.status === "CAPTURED" || p.status === "PARTIALLY_REFUNDED"));
+  const duplicates = payments.filter((p) => p.isDuplicate && p.status === "CAPTURED");
   const money = (n: number, c: string) => (isCurrency(c) ? formatMoney(n, c) : `${n} ${c}`);
 
   return (
@@ -35,6 +36,11 @@ export default async function SupportOrder({ params }: PageProps<"/support/order
       <SupportNav active="/support" isAdmin={user.role === "ADMIN"} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {duplicates.length > 0 && (
+            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800">
+              The buyer was charged twice for this order. Refund the duplicate payment below.
+            </p>
+          )}
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">Payments</h2>
             <table className="w-full text-sm">
@@ -46,7 +52,17 @@ export default async function SupportOrder({ params }: PageProps<"/support/order
                     <td className="max-w-40 truncate font-mono text-xs" title={p.providerRef ?? ""}>{p.providerRef ?? "none"}</td>
                     <td>{money(p.amount, p.currency)}</td>
                     <td>{p.refundedAmount ? money(p.refundedAmount, p.currency) : "none"}</td>
-                    <td><StatusBadge status={p.status} /></td>
+                    <td>
+                      <StatusBadge status={p.status} />
+                      {p.isDuplicate && <span className="badge ml-1 bg-red-600 text-white">duplicate</span>}
+                      {p.isDuplicate && p.status === "CAPTURED" && (
+                        <form action={refundDuplicate} className="mt-1">
+                          <input type="hidden" name="orderId" value={order.id} />
+                          <input type="hidden" name="paymentId" value={p.id} />
+                          <button className="btn-danger !px-2 !py-1 text-xs">Refund duplicate</button>
+                        </form>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -132,7 +148,7 @@ export default async function SupportOrder({ params }: PageProps<"/support/order
             <p>{order.recipientName}</p>
             <p><a className="text-brand-700" href={`tel:${order.recipientPhone}`}>{order.recipientPhone}</a></p>
             <p>{order.recipientAddress}, {order.recipientCity}</p>
-            {order.recipientLandmark && <p className="text-stone-500">Near {order.recipientLandmark}</p>}
+            {order.recipientLandmark && <p className="text-stone-500">Landmark: {order.recipientLandmark}</p>}
             <p>{order.deliveryDate} · {DELIVERY_SLOTS.find((x) => x.id === order.deliverySlot)?.label}</p>
             {order.hideSender && <p className="badge bg-stone-100">Surprise: sender hidden</p>}
           </div>

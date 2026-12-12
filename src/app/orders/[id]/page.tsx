@@ -111,7 +111,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
             <p className="text-stone-500">Starts {slotInBuyerTz(order.deliveryDate, order.deliverySlot as DeliverySlotId, order.buyerTimezone)} your time</p>
           )}
           <p>{order.recipientAddress}, {order.recipientCity}</p>
-          {order.recipientLandmark && <p className="text-stone-600">Near {order.recipientLandmark}</p>}
+          {order.recipientLandmark && <p className="text-stone-600">Landmark: {order.recipientLandmark}</p>}
           <p>{order.recipientPhone}</p>
           {order.giftMessage && <p className="rounded bg-brand-50 p-2 italic">“{order.giftMessage}”</p>}
         </div>

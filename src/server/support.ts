@@ -12,7 +12,8 @@ export function supportOrders(f: SupportFilters = {}) {
   const itemCount = sql<number>`(select count(*) from ${s.orderItems} i where i.order_id = ${s.orders.id})`;
   const where: SQL[] = [];
   if (f.status) where.push(eq(s.orders.status, f.status as typeof s.orders.$inferSelect.status));
-  if (f.payment) where.push(sql`${latestPayment} = ${f.payment}`);
+  if (f.payment === "DUPLICATE") where.push(sql`exists (select 1 from ${s.payments} p where p.order_id = ${s.orders.id} and p.is_duplicate = 1 and p.status = 'CAPTURED')`);
+  else if (f.payment) where.push(sql`${latestPayment} = ${f.payment}`);
   if (f.delivery === "late") where.push(sql`${s.orders.deliveryDate} < date('now', '+5 hours', '+45 minutes') and ${s.orders.status} in ('PAID','IN_PROGRESS')`);
   if (f.q) {
     const t = `%${f.q.trim()}%`;
@@ -62,7 +63,8 @@ export function supportStats() {
     })
     .from(s.payouts)
     .get()!;
-  return { ...o, openComplaints: c.open ?? 0, overdueComplaints: c.overdue ?? 0, ...p };
+  const dup = db.select({ n: sql<number>`count(*)` }).from(s.payments).where(sql`${s.payments.isDuplicate} = 1 and ${s.payments.status} = 'CAPTURED'`).get()!;
+  return { ...o, duplicates: dup.n ?? 0, openComplaints: c.open ?? 0, overdueComplaints: c.overdue ?? 0, ...p };
 }
 
 export function orderNotes(orderId: string) {

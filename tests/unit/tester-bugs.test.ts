@@ -8,7 +8,7 @@ import { makePaidOrder } from "../fixtures";
 const NOW = new Date("2026-12-15T00:00:00Z");
 
 describe("double payment for one order", () => {
-  it.fails("a second captured payment does not take stock again and is flagged for refund", () => {
+  it("a second captured payment does not take stock again and is flagged for refund", () => {
     const f = makePaidOrder();
     const { order, payment } = createOrder({
       buyerId: f.buyer.id,

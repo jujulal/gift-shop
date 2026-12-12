@@ -82,7 +82,13 @@ export async function saveSellerProfile(_: FormState, form: FormData): Promise<F
     let id: string;
     if (existing) {
       id = existing.id;
-      tx.update(s.sellerProfiles).set(values).where(eq(s.sellerProfiles.id, id)).run();
+      const payoutFields = ["panVatNumber", "bankName", "bankAccountName", "bankAccountNumber", "walletProvider", "walletId"] as const;
+      const payoutChanged = payoutFields.some((k) => (existing[k] ?? null) !== (values[k] ?? null));
+      tx.update(s.sellerProfiles)
+        .set(payoutChanged ? { ...values, payoutVerifiedAt: null } : values)
+        .where(eq(s.sellerProfiles.id, id))
+        .run();
+      if (payoutChanged) audit(user.id, "PAYOUT_DETAILS_CHANGED", "seller", id, { before: Object.fromEntries(payoutFields.map((k) => [k, existing[k]])) }, tx);
       tx.delete(s.deliveryAreas).where(eq(s.deliveryAreas.sellerId, id)).run();
     } else {
       id = tx

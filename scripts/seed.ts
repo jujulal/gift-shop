@@ -115,6 +115,7 @@ for (const sel of sellers) {
       bankAccountName: sel.owner,
       bankAccountNumber: `0101017${500000 + i}`,
       agreementAcceptedAt: new Date(),
+      payoutVerifiedAt: new Date(),
       status: "APPROVED",
     })
     .returning()
