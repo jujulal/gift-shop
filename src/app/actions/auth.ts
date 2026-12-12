@@ -10,13 +10,10 @@ import { email, fieldErrors, password } from "@/lib/validation";
 import { CITY_COOKIE, CURRENCY_COOKIE } from "@/lib/prefs";
 import { CITIES } from "@/lib/config";
 import { isCurrency } from "@/lib/money";
+import { safeNext } from "@/lib/safe-redirect";
 
 export type FormState = { errors?: Record<string, string>; ok?: boolean; message?: string } | undefined;
 
-function safeNext(v: FormDataEntryValue | null, fallback: string) {
-  const n = typeof v === "string" ? v : "";
-  return n.startsWith("/") && !n.startsWith("//") ? n : fallback;
-}
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(100),

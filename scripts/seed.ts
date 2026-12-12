@@ -13,6 +13,7 @@ if (file !== ":memory:" && fs.existsSync(file) && !process.argv.includes("--forc
 }
 for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.rmSync(f);
 const db = createDb(file);
+fs.mkdirSync(path.join(process.cwd(), "public", "seed"), { recursive: true });
 const pw = bcrypt.hashSync("password123", 10);
 
 const PALETTE = ["#e11d48", "#f59e0b", "#10b981", "#6366f1", "#ec4899", "#0ea5e9", "#84cc16", "#a855f7"];

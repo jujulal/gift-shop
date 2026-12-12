@@ -19,8 +19,17 @@ export function createDb(file: string): DB {
 
 const globalForDb = globalThis as unknown as { __db?: DB };
 
-/** Shared app database. Path from DATABASE_FILE (default ./data/app.db). */
-export const db: DB =
-  globalForDb.__db ?? (globalForDb.__db = createDb(process.env.DATABASE_FILE ?? path.join(process.cwd(), "data", "app.db")));
+function getDb(): DB {
+  return (globalForDb.__db ??= createDb(process.env.DATABASE_FILE ?? path.join(process.cwd(), "data", "app.db")));
+}
+
+/** Shared app database, opened on first use. Path from DATABASE_FILE (default ./data/app.db). */
+export const db: DB = new Proxy({} as DB, {
+  get(_, prop) {
+    const real = getDb();
+    const value = Reflect.get(real, prop, real);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
 
 export { schema };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeNepaliPhone, slugify } from "@/lib/validation";
+import { normalizeNepaliPhone } from "@/lib/validation";
 import { convertFromNpr, commissionOf, formatMoney } from "@/lib/money";
 import { isAvailableIn, lineDeliveryFee } from "@/lib/domain/availability";
 import { quote } from "@/lib/domain/pricing";
@@ -126,4 +126,13 @@ describe("upload type detection", () => {
     expect(detectMedia(new TextEncoder().encode("<svg onload=alert(1)></svg>"))).toBeNull();
     expect(detectMedia(new Uint8Array([0xff, 0xd8]))).toBeNull();
   });
+});
+
+import { safeNext } from "@/lib/safe-redirect";
+describe("safeNext (open redirect guard)", () => {
+  it.each(["/orders", "/products?q=cake", "/orders/abc#top"])("allows %s", (v) => expect(safeNext(v, "/")).toBe(v));
+  it.each(["//evil.com", "/\\evil.com", "/\\\\evil.com", "https://evil.com", "javascript:alert(1)", "evil.com", "/ /evil.com", "", null])(
+    "blocks %s",
+    (v) => expect(safeNext(v, "/")).toBe("/"),
+  );
 });
