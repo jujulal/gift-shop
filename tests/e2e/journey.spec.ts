@@ -7,7 +7,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 test.describe.configure({ mode: "serial" });
 
 test.describe("full journey: list, buy, deliver, release, review", () => {
-  test.beforeEach(async ({ page: _page }, info) => test.skip(!["laptop", "phone"].includes(info.project.name), "runs on laptop and phone"));
+  test.beforeEach(async ({ baseURL }, info) => test.skip(!baseURL || !["laptop", "phone"].includes(info.project.name), "runs on laptop and phone"));
   const title = `E2E Momo Cake ${Date.now()}`;
   let orderUrl = "";
 
