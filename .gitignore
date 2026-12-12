@@ -46,3 +46,8 @@ next-env.d.ts
 /public/uploads
 .env
 /public/seed
+
+# playwright
+/test-results
+/playwright-report
+/data/e2e.db*
