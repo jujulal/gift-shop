@@ -98,8 +98,8 @@ test.describe("M1 auth and roles", () => {
 
   test("admin sees Support and Admin links", async ({ page }) => {
     await login(page, USERS.admin);
-    await expect(page.getByRole("link", { name: "Admin" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Support" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Admin" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Support" })).toBeVisible();
   });
 
   test("logout clears the session", async ({ page }) => {

@@ -8,7 +8,7 @@ import { confirmReceived } from "@/app/actions/buyer";
 import { retryPayment } from "@/app/actions/checkout";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { ComplaintForm, ReviewForm } from "@/components/BuyerForms";
-import { PageTitle, StatusBadge } from "@/components/ui";
+import { PageTitle, Stars, StatusBadge } from "@/components/ui";
 import { DELIVERY_SLOTS, type DeliverySlotId } from "@/lib/config";
 import { formatMoney, isCurrency } from "@/lib/money";
 import { slotInBuyerTz } from "@/lib/domain/delivery";
@@ -66,9 +66,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                   <figcaption className="mt-1 text-xs text-stone-500">Delivered {item.deliveredAt?.toLocaleString("en-GB", { timeZone: "Asia/Kathmandu" })} NPT</figcaption>
                 </figure>
               )}
-              {item.status === "DELIVERED" && !reviewed.some((r) => r.kind === "PRODUCT" && r.productId === item.productId) && (
-                <ReviewForm orderId={order.id} kind="PRODUCT" targetId={item.productId} label={`Review “${item.title}”`} />
-              )}
+              {item.status === "DELIVERED" &&
+                (() => {
+                  const mine = reviewed.find((r) => r.kind === "PRODUCT" && r.productId === item.productId);
+                  return mine ? (
+                    <p className="text-sm text-stone-600">Your review: <Stars value={mine.rating} /> {mine.comment}</p>
+                  ) : (
+                    <ReviewForm orderId={order.id} kind="PRODUCT" targetId={item.productId} label={`Review “${item.title}”`} />
+                  );
+                })()}
             </div>
           ))}
         </section>
