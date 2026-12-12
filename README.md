@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MayaBox
 
-## Getting Started
+Send gifts to loved ones in Nepal from anywhere in the world. Local gift shops list cakes, flowers, festival hampers and handmade goods; buyers abroad pay by card or PayPal; the money is held centrally and released to the seller only after delivery is confirmed with a photo.
 
-First, run the development server:
+The brand name comes from one config value (`NEXT_PUBLIC_BRAND_NAME` / `src/lib/config.ts`).
+
+## Features
+
+- **Buyers**: pick the recipient's city, browse by occasion (Dashain, Tihar, Teej, Chhath, birthdays...), see prices in USD/CAD/AUD/GBP/EUR/NPR, cart, checkout with recipient details, landmark, map pin, delivery date and time slot (shown in Nepal time and the buyer's own time zone), order tracking with photo proof, reviews of products and sellers.
+- **Sellers**: onboarding with PAN/VAT, bank or eSewa/Khalti payout details and seller agreement; admin approval; delivery areas with per-city fees; products listed as **Local** (only cities the seller delivers to) or **Deliver anywhere** (shipped across Nepal); up to 8 images and 1 video per product; order dashboard with accept, out for delivery and delivered (photo required, optional recipient OTP); payout history.
+- **Escrow**: payment is captured into the platform account; each seller's share is a `HELD` payout that becomes `READY` 48h after delivery (configurable) unless support puts it on hold; admin marks it `PAID` with a bank reference. Commission is configurable.
+- **Customer support**: every order with payment status, delivery status, timeline, notes, refunds, payout hold/release, and complaints tracked against a 15-day SLA.
+- Responsive for phone, tablet and desktop.
+
+## Stack
+
+Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind CSS 4 · Drizzle ORM on SQLite (Postgres-ready) · jose cookie sessions with roles · Stripe Checkout (test mode) and PayPal Orders (sandbox) behind a `PaymentProvider` interface, plus a MOCK provider for local development · Vitest.
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local
+npm run db:seed        # creates ./data/app.db with demo shops (add -- --force to reset)
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Demo logins (password `password123`): `buyer@mayabox.test`, `cakes@mayabox.test` (seller), `support@mayabox.test`, `admin@mayabox.test`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without Stripe or PayPal keys the checkout uses the MOCK provider, which simulates a successful card or PayPal payment so the whole order flow can be tested locally.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm test` | Unit tests (Vitest) |
+| `npm run typecheck` | TypeScript |
+| `npm run lint` | ESLint |
+| `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
+| `npm run db:seed` | Seed demo data |
 
-To learn more about Next.js, take a look at the following resources:
+Migrations in `./drizzle` are applied automatically on startup.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app            routes (buyer pages, /seller, /support, /admin, /api webhooks)
+src/app/actions    server actions
+src/db             schema and connection
+src/lib            config, money, validation, auth, domain rules (pricing, delivery slots, escrow)
+src/server         data access and services (catalog, orders, payments, payouts)
+tests/unit         unit tests
+scripts/seed.ts    demo data
+```
