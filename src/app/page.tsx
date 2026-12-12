@@ -1,69 +1,59 @@
-import Image from "next/image";
+import Link from "next/link";
+import { BRAND, OCCASIONS } from "@/lib/config";
+import { getCity, getCurrency } from "@/lib/prefs";
+import { listProducts } from "@/server/catalog";
+import { ProductGrid } from "@/components/ProductCard";
 
-export default function Home() {
+export default async function Home() {
+  const [city, currency] = await Promise.all([getCity(), getCurrency()]);
+  const products = listProducts({ city, limit: 8 });
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="space-y-10">
+      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-rose-400 px-6 py-10 text-white sm:px-10 sm:py-14">
+        <p className="text-sm font-semibold uppercase tracking-wider text-rose-100">From anywhere in the world</p>
+        <h1 className="mt-2 max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">Send love home to your family in Nepal</h1>
+        <p className="mt-4 max-w-xl text-rose-50">
+          Cakes, flowers, festival hampers and handmade gifts from trusted local shops. Pay by card or PayPal. Sellers get paid only after delivery is confirmed with a photo.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/products" className="btn bg-white text-brand-700 hover:bg-rose-50">Browse gifts</Link>
+          <Link href="/register?type=seller" className="btn border border-white/60 text-white hover:bg-white/10">Sell on {BRAND.name}</Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-bold">Shop by occasion</h2>
+        <div className="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap">
+          {OCCASIONS.map((o) => (
+            <Link key={o.slug} href={`/products?occasion=${o.slug}`} className="shrink-0 rounded-full border border-stone-300 bg-white px-4 py-2 text-sm hover:border-brand-500 hover:text-brand-700">
+              {o.name}
+            </Link>
+          ))}
         </div>
-      </main>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-end justify-between">
+          <h2 className="text-xl font-bold">{city ? `Gifts that deliver to ${city}` : "Popular gifts"}</h2>
+          <Link href="/products" className="text-sm font-semibold text-brand-700">See all →</Link>
+        </div>
+        {!city && <p className="mb-3 text-sm text-stone-600">Tip: pick the recipient&apos;s city above to see local shops that deliver there.</p>}
+        <ProductGrid products={products} currency={currency} />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        {[
+          ["🔒", "Protected payment", "Your money is held safely and released to the seller only after delivery."],
+          ["📸", "Photo proof of delivery", "Every delivery comes with a photo of your loved one receiving the gift."],
+          ["🕒", "Your time zone", "Choose a delivery slot in Nepal time; we show it in your local time too."],
+        ].map(([icon, title, text]) => (
+          <div key={title} className="card p-5">
+            <p className="text-2xl">{icon}</p>
+            <h3 className="mt-2 font-semibold">{title}</h3>
+            <p className="mt-1 text-sm text-stone-600">{text}</p>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

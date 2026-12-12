@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  serverExternalPackages: ["better-sqlite3"],
+  experimental: {
+    serverActions: { bodySizeLimit: "60mb" }, // product videos up to 50MB
+  },
   turbopack: {
     rules: {
       "*.css": {
