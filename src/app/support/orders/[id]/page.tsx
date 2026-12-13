@@ -149,6 +149,13 @@ export default async function SupportOrder({ params }: PageProps<"/support/order
             <p><a className="text-brand-700" href={`tel:${order.recipientPhone}`}>{order.recipientPhone}</a></p>
             <p>{order.recipientAddress}, {order.recipientCity}</p>
             {order.recipientLandmark && <p className="text-stone-500">Landmark: {order.recipientLandmark}</p>}
+          {order.recipientLat != null && order.recipientLng != null && (
+            <p>
+              <a className="text-brand-700" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.recipientLat}&mlon=${order.recipientLng}#map=18/${order.recipientLat}/${order.recipientLng}`}>
+                📍 Map pin ({order.recipientLat.toFixed(5)}, {order.recipientLng.toFixed(5)})
+              </a>
+            </p>
+          )}
             <p>{order.deliveryDate} · {DELIVERY_SLOTS.find((x) => x.id === order.deliverySlot)?.label}</p>
             {order.hideSender && <p className="badge bg-stone-100">Surprise: sender hidden</p>}
           </div>

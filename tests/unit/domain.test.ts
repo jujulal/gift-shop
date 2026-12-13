@@ -136,3 +136,18 @@ describe("safeNext (open redirect guard)", () => {
     (v) => expect(safeNext(v, "/")).toBe("/"),
   );
 });
+
+import { parseMapText, inNepal } from "@/lib/geo";
+describe("map pin parsing", () => {
+  it.each([
+    ["27.7172, 85.3240", { lat: 27.7172, lng: 85.324 }],
+    ["https://www.google.com/maps/place/Boudha/@27.7215,85.3620,17z", { lat: 27.7215, lng: 85.362 }],
+    ["https://maps.google.com/?q=28.2096,83.9856", { lat: 28.2096, lng: 83.9856 }],
+    ["https://www.openstreetmap.org/#map=18/27.67100/85.42980", { lat: 27.671, lng: 85.4298 }],
+  ])("reads %s", (text, out) => expect(parseMapText(text)).toEqual(out));
+  it("rejects text without coordinates and pins outside Nepal", () => {
+    expect(parseMapText("near the temple")).toBeNull();
+    expect(inNepal(27.7, 85.3)).toBe(true);
+    expect(inNepal(40.7, -74)).toBe(false);
+  });
+});

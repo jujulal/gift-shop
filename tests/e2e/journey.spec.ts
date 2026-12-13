@@ -34,11 +34,19 @@ test.describe("full journey: list, buy, deliver, release, review", () => {
     await page.getByLabel("Recipient mobile (Nepal)").fill("9812345678");
     await page.getByLabel(/^Address in Kathmandu/).fill("Baneshwor, house 12");
     await page.getByLabel(/landmark/).fill("near Everest Bank");
+    // browse the map and drop a pin by tapping it
+    const map = page.getByTestId("map-picker");
+    await expect(map.locator(".leaflet-container, .leaflet-pane").first()).toBeAttached();
+    await map.click({ position: { x: 120, y: 90 } });
+    await expect(page.getByLabel("Latitude")).toHaveValue(/^27\.\d+/);
+    await expect(page.getByLabel("Longitude")).toHaveValue(/^85\.\d+/);
+    await expect(map.getByTitle("Delivery pin")).toBeVisible();
     await page.getByRole("button", { name: "Continue to payment" }).click();
     await expect(page).toHaveURL(/\/pay\/mock\//);
     await page.getByRole("button", { name: "Simulate successful payment" }).click();
     await expect(page.getByText(/Payment received\. We/)).toBeVisible();
     orderUrl = new URL(page.url()).pathname;
+    await expect(page.getByText(/Map pin/)).toBeVisible();
   });
 
   test("seller accepts, dispatches and must upload a photo to deliver", async ({ page }) => {

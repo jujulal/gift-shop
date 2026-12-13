@@ -112,6 +112,13 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
           )}
           <p>{order.recipientAddress}, {order.recipientCity}</p>
           {order.recipientLandmark && <p className="text-stone-600">Landmark: {order.recipientLandmark}</p>}
+          {order.recipientLat != null && order.recipientLng != null && (
+            <p>
+              <a className="text-brand-700" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${order.recipientLat}&mlon=${order.recipientLng}#map=18/${order.recipientLat}/${order.recipientLng}`}>
+                📍 Map pin ({order.recipientLat.toFixed(5)}, {order.recipientLng.toFixed(5)})
+              </a>
+            </p>
+          )}
           <p>{order.recipientPhone}</p>
           {order.giftMessage && <p className="rounded bg-brand-50 p-2 italic">“{order.giftMessage}”</p>}
         </div>

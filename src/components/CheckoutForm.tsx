@@ -6,6 +6,8 @@ import type { FormState } from "@/app/actions/auth";
 import { DELIVERY_SLOTS } from "@/lib/config";
 import { slotInBuyerTz } from "@/lib/domain/delivery";
 import { FieldError } from "./ui";
+import { MapPicker } from "./MapPicker";
+import { inNepal, parseMapText } from "@/lib/geo";
 
 export function CheckoutForm({ city, dates, testMode }: { city: string; dates: { date: string; slots: string[] }[]; testMode: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(placeOrder, undefined);
@@ -20,6 +22,9 @@ export function CheckoutForm({ city, dates, testMode }: { city: string; dates: {
   );
   const [pin, setPin] = useState<{ lat: string; lng: string }>({ lat: "", lng: "" });
   const e = state?.errors ?? {};
+  const latNum = Number(pin.lat);
+  const lngNum = Number(pin.lng);
+  const pinValue = pin.lat && pin.lng && inNepal(latNum, lngNum) ? { lat: latNum, lng: lngNum } : null;
 
   return (
     <form action={action} className="space-y-6">
@@ -50,18 +55,29 @@ export function CheckoutForm({ city, dates, testMode }: { city: string; dates: {
           <label className="label" htmlFor="recipientLandmark">Nearby landmark (helps the rider)</label>
           <input id="recipientLandmark" name="recipientLandmark" placeholder="e.g. behind Bhatbhateni, opposite the temple" className="input" />
         </div>
-        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div>
-            <label className="label" htmlFor="recipientLat">Map pin latitude (optional)</label>
-            <input id="recipientLat" name="recipientLat" value={pin.lat} onChange={(ev) => setPin({ ...pin, lat: ev.target.value })} inputMode="decimal" className="input" />
-            <FieldError msg={e.recipientLat} />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <p className="label !mb-0">Delivery pin (optional, helps the rider find the house)</p>
+            <div className="flex gap-2">
+              <PastePin onPin={(p) => setPin({ lat: String(p.lat), lng: String(p.lng) })} />
+              {pinValue && (
+                <button type="button" className="btn-secondary !py-1.5" onClick={() => setPin({ lat: "", lng: "" })}>Clear pin</button>
+              )}
+            </div>
           </div>
-          <div>
-            <label className="label" htmlFor="recipientLng">Longitude</label>
-            <input id="recipientLng" name="recipientLng" value={pin.lng} onChange={(ev) => setPin({ ...pin, lng: ev.target.value })} inputMode="decimal" className="input" />
-            <FieldError msg={e.recipientLng} />
+          <MapPicker city={city} pin={pinValue} onPin={(p) => setPin({ lat: String(p.lat), lng: String(p.lng) })} />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="label" htmlFor="recipientLat">Latitude</label>
+              <input id="recipientLat" name="recipientLat" value={pin.lat} onChange={(ev) => setPin({ ...pin, lat: ev.target.value })} inputMode="decimal" className="input" />
+              <FieldError msg={e.recipientLat} />
+            </div>
+            <div>
+              <label className="label" htmlFor="recipientLng">Longitude</label>
+              <input id="recipientLng" name="recipientLng" value={pin.lng} onChange={(ev) => setPin({ ...pin, lng: ev.target.value })} inputMode="decimal" className="input" />
+              <FieldError msg={e.recipientLng} />
+            </div>
           </div>
-          <PastePin onPin={setPin} />
         </div>
       </section>
 
@@ -125,15 +141,14 @@ export function CheckoutForm({ city, dates, testMode }: { city: string; dates: {
 }
 
 /** Lets the buyer paste a Google Maps link or "lat, lng" the family shared on WhatsApp/Viber. */
-function PastePin({ onPin }: { onPin: (p: { lat: string; lng: string }) => void }) {
+function PastePin({ onPin }: { onPin: (p: { lat: number; lng: number }) => void }) {
   return (
     <button
       type="button"
-      className="btn-secondary"
-      onClick={async () => {
-        const text = window.prompt("Paste a Google Maps link or coordinates (lat, lng)") ?? "";
-        const m = text.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/) ?? text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        if (m) onPin({ lat: m[1], lng: m[2] });
+      className="btn-secondary !py-1.5"
+      onClick={() => {
+        const p = parseMapText(window.prompt("Paste a Google Maps link or coordinates (lat, lng)") ?? "");
+        if (p) onPin(p);
       }}
     >
       Paste map link
